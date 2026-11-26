@@ -926,21 +926,19 @@ public final class WindowTracker {
             let isFullscreen = try? element.isFullscreen()
             guard let position, let size else { break }
             let newBounds = CGRect(origin: position, size: size)
-            debounce(key: "geometry-\(pid)") { [weak self] in
-                self?.updateWindowState(windowID: windowID, element: element, pid: pid) { window in
-                    CapturedWindow(
-                        id: window.id, title: window.title, ownerBundleID: window.ownerBundleID,
-                        ownerPID: window.ownerPID, bounds: newBounds,
-                        isMinimized: window.isMinimized,
-                        isFullscreen: isFullscreen ?? window.isFullscreen,
-                        isOwnerHidden: window.isOwnerHidden, isVisible: window.isVisible,
-                        owningDisplayID: WindowDiscovery.displayID(for: newBounds) ?? window.owningDisplayID,
-                        desktopSpace: window.desktopSpace, lastInteractionTime: Date(),
-                        creationTime: window.creationTime,
-                        axElement: window.axElement, appAxElement: window.appAxElement,
-                        closeButton: window.closeButton, subrole: window.subrole
-                    )
-                }
+            updateWindowState(windowID: windowID, element: element, pid: pid) { window in
+                CapturedWindow(
+                    id: window.id, title: window.title, ownerBundleID: window.ownerBundleID,
+                    ownerPID: window.ownerPID, bounds: newBounds,
+                    isMinimized: window.isMinimized,
+                    isFullscreen: isFullscreen ?? window.isFullscreen,
+                    isOwnerHidden: window.isOwnerHidden, isVisible: window.isVisible,
+                    owningDisplayID: WindowDiscovery.displayID(for: newBounds) ?? window.owningDisplayID,
+                    desktopSpace: window.desktopSpace, lastInteractionTime: Date(),
+                    creationTime: window.creationTime,
+                    axElement: window.axElement, appAxElement: window.appAxElement,
+                    closeButton: window.closeButton, subrole: window.subrole
+                )
             }
         }
     }
