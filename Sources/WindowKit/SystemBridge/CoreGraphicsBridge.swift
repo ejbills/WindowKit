@@ -159,6 +159,8 @@ private var spaceSetAbsoluteLevelPtr: SLSSpaceSetAbsoluteLevelType?
 private var showSpacesPtr: SLSShowSpacesType?
 private var spaceAddWindowsPtr: SLSSpaceAddWindowsAndRemoveFromSpacesType?
 private var copyManagedDisplaySpacesPtr: SLSCopyManagedDisplaySpacesType?
+private typealias SLSProcessAssignToSpaceType = @convention(c) (CGSConnectionID, pid_t, CGSSpaceID) -> CGError
+private var processAssignToSpacePtr: SLSProcessAssignToSpaceType?
 private var registerConnectionNotifyPtr: SLSRegisterConnectionNotifyProcType?
 private var removeConnectionNotifyPtr: SLSRemoveConnectionNotifyProcType?
 private typealias SLSCopyWindowsWithOptionsAndTagsType = @convention(c) (CGSConnectionID, UInt32, CFArray, UInt32, UnsafeMutablePointer<UInt64>, UnsafeMutablePointer<UInt64>) -> Unmanaged<CFArray>?
@@ -216,6 +218,10 @@ private func loadSkyLightFunctions() {
 
     if let symbol = dlsym(handle, "SLSCopyManagedDisplaySpaces") {
         copyManagedDisplaySpacesPtr = unsafeBitCast(symbol, to: SLSCopyManagedDisplaySpacesType.self)
+    }
+
+    if let symbol = dlsym(handle, "SLSProcessAssignToSpace") {
+        processAssignToSpacePtr = unsafeBitCast(symbol, to: SLSProcessAssignToSpaceType.self)
     }
 
     if let symbol = dlsym(handle, "SLSRegisterConnectionNotifyProc") {
@@ -523,6 +529,13 @@ func slsSpaceAddWindows(
 func slsCopyManagedDisplaySpaces(_ connection: CGSConnectionID) -> CFArray? {
     loadSkyLightFunctions()
     return copyManagedDisplaySpacesPtr?(connection)?.takeRetainedValue()
+}
+
+/// Assigns a process to a Space: its windows move there and its new windows open there until it exits.
+/// Space 0 clears the assignment and leaves the windows where they are. Nil when the symbol is missing.
+func slsProcessAssignToSpace(_ connection: CGSConnectionID, _ pid: pid_t, _ spaceID: CGSSpaceID) -> CGError? {
+    loadSkyLightFunctions()
+    return processAssignToSpacePtr?(connection, pid, spaceID)
 }
 
 /// Registers a connection-notify proc for `event` on `connection`. Returns 0 on

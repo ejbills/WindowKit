@@ -876,6 +876,13 @@ public final class WindowKit {
         try moveWindow(withID: id, toManagedSpace: currentManagedSpaceID())
     }
 
+    /// Moves every window of a process to a Desktop once, without leaving it assigned there. Works where
+    /// bridged window moves are rejected.
+    public func moveWindows(ofProcess pid: pid_t, toManagedSpace spaceID: CGSSpaceID) throws {
+        try WindowSpaces.moveWindows(ofProcess: pid, toManagedSpace: spaceID)
+        invalidateAppState(forPID: pid)
+    }
+
     public func touchWindow(id: CGWindowID, pid: pid_t) {
         tracker.touchWindow(id: id, pid: pid)
         invalidateAppState(forPID: pid)

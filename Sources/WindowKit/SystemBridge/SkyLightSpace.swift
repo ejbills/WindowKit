@@ -47,6 +47,7 @@ public enum WindowSpaceError: Error, LocalizedError, Sendable {
     case operationUnavailable(String)
     case currentSpaceUnavailable
     case invalidSpace(CGSSpaceID)
+    case operationFailed(String, CGError)
 
     public var errorDescription: String? {
         switch self {
@@ -56,6 +57,8 @@ public enum WindowSpaceError: Error, LocalizedError, Sendable {
             return "The current managed Desktop space could not be resolved"
         case .invalidSpace(let spaceID):
             return "Managed Desktop space \(spaceID) does not exist"
+        case .operationFailed(let name, let error):
+            return "The SkyLight operation \(name) failed with error \(error.rawValue)"
         }
     }
 }
@@ -148,6 +151,23 @@ public enum WindowSpaces {
         try move(windowIDs: windowIDs, toManagedSpace: currentManagedSpaceID())
     }
 
+    /// Moves every window of a process to a Desktop once, minimized ones included. Unlike `move`, this is not a
+    /// bridged operation, so it still works where WindowManager rejects those (macOS 27.3). The process is
+    /// assigned to the Desktop and released again, so its new windows keep opening on the current Desktop.
+    public static func moveWindows(ofProcess pid: pid_t, toManagedSpace spaceID: CGSSpaceID) throws {
+        guard try managedDisplays().flatMap(\.spaces).contains(where: { $0.id == spaceID && $0.isUserDesktop }) else {
+            throw WindowSpaceError.invalidSpace(spaceID)
+        }
+        let connection = CGSMainConnectionID()
+        try check(slsProcessAssignToSpace(connection, pid, spaceID), "SLSProcessAssignToSpace")
+        try check(slsProcessAssignToSpace(connection, pid, 0), "SLSProcessAssignToSpace")
+    }
+
+    private static func check(_ result: CGError?, _ name: String) throws {
+        guard let result else { throw WindowSpaceError.operationUnavailable(name) }
+        guard result == .success else { throw WindowSpaceError.operationFailed(name, result) }
+    }
+
     private static func managedSpaceID(from dictionary: [String: Any]) -> CGSSpaceID? {
         if let id = (dictionary["ManagedSpaceID"] as? NSNumber)?.uint64Value {
             return id
@@ -200,11 +220,13 @@ extension CapturedWindow {
     /// size and its relative placement, clamped so it stays reachable.
     public func move(toManagedSpace spaceID: CGSSpaceID, remappingOnto screen: NSScreen) async throws {
         try WindowSpaces.move(windowID: id, toManagedSpace: spaceID)
+        try await remapPosition(onto: screen)
+    }
 
+    /// Remaps the window's position proportionally onto `screen` when it sits on a different display.
+    public func remapPosition(onto screen: NSScreen) async throws {
         guard let displayID = screen.directDisplayID else { return }
-        let targetDisplayBounds = CGDisplayBounds(displayID)
-        guard !targetDisplayBounds.intersects(bounds) else { return }
-
+        guard !CGDisplayBounds(displayID).intersects(bounds) else { return }
         let visible = ScreenCoordinates.axRect(fromAppKit: screen.visibleFrame)
         try await setPosition(Self.remappedOrigin(for: bounds, from: sourceDisplayBounds(), into: visible))
     }
