@@ -122,7 +122,7 @@ final class OrphanedWindowTracker: @unchecked Sendable {
         let element = itemElements.withLock { $0[id] }
         guard let element else { return }
         queue.async { [weak self] in
-            _ = AXUIElementPerformAction(element, "AXPress" as CFString)
+            _ = try? element.performAction("AXPress")
             guard let self, self.isActive.withLock({ $0 }) else { return }
             self.suppressedIDs.insert(id)
             self.rebuild()

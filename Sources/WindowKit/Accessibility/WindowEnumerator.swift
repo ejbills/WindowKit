@@ -248,7 +248,14 @@ public struct WindowEnumerator {
         case unresponsive
     }
 
-    func liveness(of element: AXUIElement, isMinimized: Bool = false, isHidden: Bool = false) -> ElementLiveness {
+    /// With `windowID`, a window the WindowServer still has on a Space is alive whatever Accessibility says:
+    /// an app lists only the current Space's windows, and reads of the others fail while the display sleeps.
+    func liveness(
+        of element: AXUIElement,
+        windowID: CGWindowID? = nil,
+        isMinimized: Bool = false,
+        isHidden: Bool = false
+    ) -> ElementLiveness {
         if isMinimized || isHidden { return .alive }
 
         do {
@@ -257,6 +264,10 @@ public struct WindowEnumerator {
             }
         } catch {
             return .unresponsive
+        }
+
+        if let windowID, !windowID.spaces().isEmpty {
+            return .alive
         }
 
         do {

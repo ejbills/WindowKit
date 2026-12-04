@@ -302,12 +302,18 @@ public final class WindowTracker {
                 forPID: pid,
                 preservingWindowIDs: discoveryResult.externallyVisibleWindowIDs,
                 validator: { window in
-                    enumerator.liveness(of: window.axElement) != .gone &&
-                        !enumerator.isOrderedOutWindow(
-                            windowID: window.id,
-                            element: window.axElement,
-                            isOwnerHidden: window.isOwnerHidden
-                        )
+                    let liveness = enumerator.liveness(of: window.axElement, windowID: window.id)
+                    let isOrderedOut = liveness != .gone && enumerator.isOrderedOutWindow(
+                        windowID: window.id,
+                        element: window.axElement,
+                        isOwnerHidden: window.isOwnerHidden
+                    )
+                    guard liveness == .gone || isOrderedOut else { return true }
+                    Logger.debug(
+                        "Window failed validation",
+                        details: "id=\(window.id), liveness=\(liveness), orderedOut=\(isOrderedOut), spaces=\(window.id.spaces())"
+                    )
+                    return false
                 }
             )
             let afterIDs = Set(repository.readCache(forPID: pid).map(\.id))
@@ -596,6 +602,7 @@ public final class WindowTracker {
             }
 
         case .applicationTerminated(let pid):
+            AXResponsiveness.forget(pid: pid)
             repository.removeExcludedPID(pid)
             watchRetryAttempts.withLockUnchecked { _ = $0.removeValue(forKey: pid) }
             watcherManager?.unwatch(pid: pid)

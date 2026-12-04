@@ -302,7 +302,7 @@ extension CapturedWindow {
         guard let button else {
             throw WindowManipulationError.closeButtonNotFound
         }
-        try await Self.offMain {
+        _ = try await Self.offMain {
             try button.performAction(kAXPressAction)
         }
     }

@@ -77,7 +77,7 @@ final class DockHandoffTracker: @unchecked Sendable {
     func activate(id: String) {
         let element = itemElements.withLock { $0[id] }
         guard let element else { return }
-        queue.async { _ = AXUIElementPerformAction(element, "AXPress" as CFString) }
+        queue.async { _ = try? element.performAction("AXPress") }
     }
 
     // MARK: Rebuild (queue only)

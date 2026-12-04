@@ -174,8 +174,7 @@ final class DockAXObserver: @unchecked Sendable {
     }
 
     static func axCopy(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+        try? element.attribute(attribute, as: CFTypeRef.self)
     }
 
     static func axString(_ element: AXUIElement, _ attribute: String) -> String? {

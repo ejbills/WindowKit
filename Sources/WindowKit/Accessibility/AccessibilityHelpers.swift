@@ -19,9 +19,22 @@ extension AXUIElement {
         }
     }
 
+    /// Runs one call that messages the element's process. Throws at once while `AXResponsiveness` holds the
+    /// process, and holds it when this call waits out the messaging timeout.
+    func messaging(_ call: () -> AXError) throws -> AXError {
+        var pid = pid_t(0)
+        guard AXUIElementGetPid(self, &pid) == .success, pid > 0 else { return call() }
+        guard AXResponsiveness.admits(pid: pid) else { throw AccessibilityError.timeout }
+        let started = CFAbsoluteTimeGetCurrent()
+        let result = call()
+        AXResponsiveness.note(result, from: pid, after: CFAbsoluteTimeGetCurrent() - started)
+        return result
+    }
+
     public func attribute<T>(_ key: String, as type: T.Type) throws -> T? {
         var value: AnyObject?
-        return try axCallWithThrow(AXUIElementCopyAttributeValue(self, key as CFString, &value), &value) as? T
+        let result = try messaging { AXUIElementCopyAttributeValue(self, key as CFString, &value) }
+        return try axCallWithThrow(result, &value) as? T
     }
 
     private func valueAttribute<T>(_ key: String, _ target: T, _ type: AXValueType) throws -> T? {
@@ -105,12 +118,16 @@ extension AXUIElement {
 
     public func setAttribute(_ key: String, value: Any) throws {
         var unused: Void = ()
-        try axCallWithThrow(AXUIElementSetAttributeValue(self, key as CFString, value as CFTypeRef), &unused)
+        let result = try messaging { AXUIElementSetAttributeValue(self, key as CFString, value as CFTypeRef) }
+        try axCallWithThrow(result, &unused)
     }
 
-    public func performAction(_ action: String) throws {
-        var unused: Void = ()
-        try axCallWithThrow(AXUIElementPerformAction(self, action as CFString), &unused)
+    /// Whether the action was performed. Throws when the process did not answer.
+    @discardableResult
+    public func performAction(_ action: String) throws -> Bool {
+        var performed = true
+        let result = try messaging { AXUIElementPerformAction(self, action as CFString) }
+        return try axCallWithThrow(result, &performed) ?? false
     }
 
     public func addNotification(_ observer: AXObserver, _ notification: String) throws {
