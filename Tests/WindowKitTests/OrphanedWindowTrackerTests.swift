@@ -1,33 +1,5 @@
 import XCTest
-import os
 @testable import WindowKit
-
-// MARK: - Main thread guard (file-local; mirrors StressTests' pattern)
-
-private func assertMainThreadResponsive(
-    during work: @escaping () async -> Void,
-    thresholdMs: Double = 250,
-    file: StaticString = #filePath,
-    line: UInt = #line
-) async {
-    let missed = OSAllocatedUnfairLock(initialState: 0)
-    let done = OSAllocatedUnfairLock(initialState: false)
-    let monitor = Thread {
-        while !done.withLockUnchecked({ $0 }) {
-            let sem = DispatchSemaphore(value: 0)
-            DispatchQueue.main.async { sem.signal() }
-            if sem.wait(timeout: .now() + thresholdMs / 1000.0) == .timedOut {
-                missed.withLockUnchecked { $0 += 1 }
-            }
-            Thread.sleep(forTimeInterval: 0.01)
-        }
-    }
-    monitor.start()
-    await work()
-    done.withLockUnchecked { $0 = true }
-    try? await Task.sleep(nanoseconds: 50_000_000)
-    XCTAssertEqual(missed.withLockUnchecked { $0 }, 0, "Main thread was blocked", file: file, line: line)
-}
 
 // MARK: - Public surface
 
@@ -42,9 +14,9 @@ final class DockMinimizedPublicSurfaceTests: XCTestCase {
     }
 
     func testRefreshWhenNotTrackingReturnsPromptly() async {
-        await assertMainThreadResponsive {
+        await assertMainThreadResponsive(during: {
             await WindowKit.shared.refreshOrphanedMinimizedWindows()
-        }
+        }, thresholdMs: 250)
     }
 
     func testRestoreUnknownIDIsNoOp() {
@@ -73,11 +45,11 @@ final class DockMinimizedLifecycleTests: XCTestCase {
     func testRefreshAndRestoreAreMainThreadSafe() async {
         let tracker = OrphanedWindowTracker()
         tracker.start()
-        await assertMainThreadResponsive {
+        await assertMainThreadResponsive(during: {
             tracker.refreshNow()
             tracker.restore(id: "win:1")
             try? await Task.sleep(nanoseconds: 200_000_000)
-        }
+        }, thresholdMs: 250)
         tracker.stop()
     }
 }

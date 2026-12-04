@@ -208,33 +208,4 @@ final class WindowKitTests: XCTestCase {
         XCTAssertEqual(repo.readCache(forPID: pid).map(\.id), [window.id])
         XCTAssertFalse(repo.isSuppressed(windowID: window.id, forPID: pid))
     }
-
-    // Helper to create mock CapturedWindow for testing
-    // Note: These have invalid axElements and will be purged on fetch
-    private func makeMockWindow(
-        id: CGWindowID,
-        pid: pid_t,
-        title: String? = nil,
-        creationTime: Date = Date(),
-        axElement: AXUIElement? = nil
-    ) -> CapturedWindow {
-        let dummyAx = axElement ?? AXUIElementCreateSystemWide()
-        return CapturedWindow(
-            id: id,
-            title: title ?? "Test Window \(id)",
-            ownerBundleID: "com.test.app",
-            ownerPID: pid,
-            bounds: CGRect(x: 0, y: 0, width: 800, height: 600),
-            isMinimized: false,
-            isFullscreen: false,
-            isOwnerHidden: false,
-            isVisible: true,
-            desktopSpace: 1,
-            lastInteractionTime: Date(),
-            creationTime: creationTime,
-            axElement: dummyAx,
-            appAxElement: dummyAx,
-            closeButton: nil
-        )
-    }
 }
