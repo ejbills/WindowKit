@@ -1082,10 +1082,11 @@ public final class WindowTracker {
         var invalidElements: [CGWindowID: AXUIElement] = [:]
         var unresponsiveCount = 0
         for window in cached {
-            switch enumerator.liveness(of: window.axElement, isMinimized: window.isMinimized, isHidden: window.isOwnerHidden) {
+            switch enumerator.liveness(of: window.axElement, windowID: window.id, isMinimized: window.isMinimized, isHidden: window.isOwnerHidden) {
             case .alive:
                 break
             case .gone:
+                Logger.debug("Window gone after destroy", details: "pid=\(pid), id=\(window.id), spaces=\(window.id.spaces())")
                 invalidElements[window.id] = window.axElement
             case .unresponsive:
                 unresponsiveCount += 1
