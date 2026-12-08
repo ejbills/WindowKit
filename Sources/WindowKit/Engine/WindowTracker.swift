@@ -84,6 +84,7 @@ public final class WindowTracker {
     private static let destroyResetThreshold: Duration = .milliseconds(1500)
     private static let destroyUnresponsiveRetryInterval: Duration = .seconds(2)
     private static let destroyUnresponsiveRetries = 3
+    private static let destroySettleInterval: Duration = .milliseconds(500)
 
     public init() {
         let repository = WindowRepository()
@@ -1053,8 +1054,9 @@ public final class WindowTracker {
         }
     }
 
-    /// Drops cached windows its app no longer reports; windows it didn't answer for are kept and re-checked.
-    private func validateWindowsAfterDestroy(forPID pid: pid_t, attempt: Int) {
+    /// Drops cached windows its app no longer reports; windows it didn't answer for are kept and re-checked,
+    /// and so, once, are windows only the WindowServer still vouches for, after any close animation has ended.
+    private func validateWindowsAfterDestroy(forPID pid: pid_t, attempt: Int, isSettleCheck: Bool = false) {
         guard let app = RunningApplicationResolver.application(forProcessIdentifier: pid) else { return }
         Logger.debug("Destroy handler fired", details: "pid=\(pid), attempt=\(attempt), policy=\(app.activationPolicy.rawValue), terminated=\(app.isTerminated), hidden=\(app.isHidden)")
 
@@ -1081,10 +1083,13 @@ public final class WindowTracker {
 
         var invalidElements: [CGWindowID: AXUIElement] = [:]
         var unresponsiveCount = 0
+        var onSpaceCount = 0
         for window in cached {
             switch enumerator.liveness(of: window.axElement, windowID: window.id, isMinimized: window.isMinimized, isHidden: window.isOwnerHidden) {
             case .alive:
                 break
+            case .onSpace:
+                onSpaceCount += 1
             case .gone:
                 Logger.debug("Window gone after destroy", details: "pid=\(pid), id=\(window.id), spaces=\(window.id.spaces())")
                 invalidElements[window.id] = window.axElement
@@ -1101,6 +1106,10 @@ public final class WindowTracker {
                 }
             } else {
                 Logger.debug("Destroy validation gave up, keeping unresponsive windows", details: "pid=\(pid), windows=\(unresponsiveCount)")
+            }
+        } else if onSpaceCount > 0, !isSettleCheck {
+            debounce(key: "window-destroyed-\(pid)", interval: Self.destroySettleInterval) { [weak self] in
+                self?.validateWindowsAfterDestroy(forPID: pid, attempt: attempt, isSettleCheck: true)
             }
         }
 

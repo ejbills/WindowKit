@@ -242,14 +242,18 @@ public struct WindowEnumerator {
     }
 
     /// `unresponsive`: the app hit the AX messaging timeout, so the window may still exist.
+    /// `onSpace`: Accessibility no longer answers for the window, but the WindowServer still has it
+    /// ordered in on a Space. A window that is closing stays ordered in until its animation ends.
     enum ElementLiveness {
         case alive
+        case onSpace
         case gone
         case unresponsive
     }
 
-    /// With `windowID`, a window the WindowServer still has on a Space is alive whatever Accessibility says:
-    /// an app lists only the current Space's windows, and reads of the others fail while the display sleeps.
+    /// With `windowID`, a window the WindowServer still has ordered in on a Space is kept whatever
+    /// Accessibility says: an app lists only the current Space's windows, and reads of the others fail
+    /// while the display sleeps. A window its app closed without destroying keeps its Space but is ordered out.
     func liveness(
         of element: AXUIElement,
         windowID: CGWindowID? = nil,
@@ -266,8 +270,8 @@ public struct WindowEnumerator {
             return .unresponsive
         }
 
-        if let windowID, !windowID.spaces().isEmpty {
-            return .alive
+        if let windowID, !windowID.spaces().isEmpty, cgsWindowIsOrderedIn(cgsMainConnection(), windowID) != false {
+            return .onSpace
         }
 
         do {
